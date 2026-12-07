@@ -151,8 +151,9 @@ classes of the other shards are reported as skipped), which is handy for debuggi
 Please note:
 - Make sure your Gradle test task passes these System Properties on to the test JVM, e.g.
   `systemProperties(System.getProperties().findAll { it.key.toString().startsWith('UITEST.SHARD') })`.
-- JUnit 5.12 or newer is required. Parallel execution is configured automatically with one thread per shard; JUnit
-  configuration parameters you set yourself as System Properties (`junit.jupiter.execution.parallel.*`) take precedence.
+- JUnit 5.12 or newer is required. Parallel execution is configured automatically, at most one test class 
+  per shard runs at any time; JUnit configuration parameters you set yourself as System Properties 
+  (`junit.jupiter.execution.parallel.*`) take precedence.
 - All test classes in the test JVM run in parallel, so use a dedicated test task for your UI tests.
 - The browser is closed after each test class, so every test class starts with a fresh browser session.
 - Changes via `settings` (timeout, browser size etc.) are global in Selenide and therefore affect all shards running at that time.
