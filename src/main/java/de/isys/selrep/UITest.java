@@ -2,13 +2,13 @@ package de.isys.selrep;
 
 import com.aventstack.extentreports.ExtentReports;
 import com.aventstack.extentreports.ExtentTest;
-import com.aventstack.extentreports.model.Test;
 import com.aventstack.extentreports.reporter.ExtentSparkReporter;
 import com.aventstack.extentreports.reporter.JsonFormatter;
 import com.aventstack.extentreports.reporter.configuration.ExtentSparkReporterConfig;
 import com.aventstack.extentreports.reporter.configuration.ViewName;
 import com.codeborne.selenide.Configuration;
 import com.codeborne.selenide.ElementsCollection;
+import com.codeborne.selenide.Selenide;
 import com.codeborne.selenide.SelenideElement;
 import com.google.gson.TypeAdapter;
 
@@ -17,9 +17,12 @@ import de.isys.selrep.callback.UITestFinalizeCallback;
 import de.isys.selrep.typeadapter.FileAdapter;
 
 import org.apache.commons.lang3.StringUtils;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Dimension;
 import org.slf4j.impl.SimpleLogger;
@@ -31,9 +34,10 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
+@ExtendWith(ShardCondition.class)
+@ResourceLock(providers = ShardLocks.class)
 public abstract class UITest {
 
     private static final String REPORTDIR = "REPORT.UITEST.DIR";
@@ -48,6 +52,13 @@ public abstract class UITest {
     private static final String COMPRESS_SCREENSHOTS = "UITEST.SCREENSHOTS.COMPRESS";
     private static final String DELETE_SCREENSHOTS_ON_SUCCESS = "UITEST.SCREENSHOTS.DELETE-ON-SUCCESS";
 
+    /**
+     * Guards all access to {@link #reports}: test classes may run in parallel and share one report, which must
+     * not be modified while it is being flushed. Final, because {@link #reports} is replaced for each test 
+     * class when not running in parallel.
+     */
+    static final Object REPORT_LOCK = new Object();
+
     private static ExtentReports reports;
 
     private final StandardMacros stdMacros = new StandardMacros();
@@ -57,7 +68,10 @@ public abstract class UITest {
     protected final String API_URL_1, API_URL_2, API_URL_3;
 
     public UITest() {
-        this.BASE_URL = getConfiguredProperty(BASEURL, "baseUrl", "http://localhost:8080");
+        Shards shards = Shards.current();
+        this.BASE_URL = shards.isActive()
+                ? shards.baseUrlOf(this.getClass())
+                : getConfiguredProperty(BASEURL, "baseUrl", "http://localhost:8080");
         System.out.println("BASE_URL: " + BASE_URL);
 
         this.API_URL_1 = getConfiguredProperty(APIURL1, "apiUrl1", null);
@@ -77,6 +91,15 @@ public abstract class UITest {
 
     @BeforeAll
     public static void setUpClass() throws IOException {
+        synchronized (REPORT_LOCK) {
+            // test classes running in parallel share one report, otherwise each test class reloads it from JSON
+            if (reports == null || !Shards.current().isParallel()) {
+                initReports();
+            }
+        }
+    }
+
+    private static void initReports() throws IOException {
         if (System.getProperty(SimpleLogger.DEFAULT_LOG_LEVEL_KEY) == null) {
             System.setProperty(SimpleLogger.DEFAULT_LOG_LEVEL_KEY, "info");
         }
@@ -135,13 +158,24 @@ public abstract class UITest {
     @AfterEach
     public void tearDown() {
         try {
-            List<Test> testList = reports.getReport().getTestList();
-            testList.get(testList.size() - 1).setEndTime(new Date());
-            reports.flush();
+            synchronized (REPORT_LOCK) {
+                if (report != null) {
+                    report.getExtentTest().getModel().setEndTime(new Date());
+                }
+                reports.flush();
+            }
             System.out.println("Flushed Test Report.");
         }
         catch (Throwable t) {
             System.err.println("Could not flush Report: " + t.toString());
+        }
+    }
+
+    @AfterAll
+    public static void tearDownClass() {
+        if (Shards.current().isParallel()) {
+            // the browser is bound to the thread, which may run a test class of another shard next
+            Selenide.closeWebDriver();
         }
     }
 
@@ -164,8 +198,11 @@ public abstract class UITest {
         if (StringUtils.isBlank(testName)) {
             testName = "Default-Test";
         }
-        ExtentTest extentTest = reports.createTest(testName, testDescription);
-        extentTest.getModel().setStartTime(new Date());
+        ExtentTest extentTest;
+        synchronized (REPORT_LOCK) {
+            extentTest = reports.createTest(testName, testDescription);
+            extentTest.getModel().setStartTime(new Date());
+        }
         this.report = new UITestReport(System.getProperty(REPORTDIR), extentTest);
         report.setCompressScreenshots(getBooleanProperty(COMPRESS_SCREENSHOTS, true));
         UITestSettings settings = new UITestSettings(BROWSER);

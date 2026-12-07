@@ -51,7 +51,9 @@ public class UITestReport {
         if (StringUtils.isBlank(sectionName)) {
             sectionName = "Default-Section";
         }
-        extentSection = extentTest.createNode(sectionName);
+        synchronized (UITest.REPORT_LOCK) {
+            extentSection = extentTest.createNode(sectionName);
+        }
         System.out.println("Starting Section '" + sectionName + "'");
     }
 
@@ -140,7 +142,9 @@ public class UITestReport {
      * Removes all screenshots of this test from the report and deletes their files.
      */
     public void discardScreenshots() {
-        discardScreenshots(extentTest.getModel());
+        synchronized (UITest.REPORT_LOCK) {
+            discardScreenshots(extentTest.getModel());
+        }
     }
 
     private void discardScreenshots(Test test) {
@@ -191,6 +195,12 @@ public class UITestReport {
     }
 
     private void log(Status status, String details, Throwable t, Media media) {
+        synchronized (UITest.REPORT_LOCK) {
+            logUnsynchronized(status, details, t, media);
+        }
+    }
+
+    private void logUnsynchronized(Status status, String details, Throwable t, Media media) {
         if (extentSection != null) {
             // we are logging to a section
             extentSection.log(status, details, t, media);

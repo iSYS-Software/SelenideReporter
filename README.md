@@ -11,6 +11,7 @@ Therefore this framework aims to add the following features to Selenide:
 - custom reporting: you state explicitly what should be in the report.
 - modern visuals (as provided by [Extent Reports](https://github.com/extent-framework/extentreports-java)).
 - self-contained reports (so you can easily publish them on a CI server).
+- sharding of UI-Tests (so you can run them in parallel, but still get a combined report).
 
 ## Installation
 Include SelenideReporter into your project like so (assuming 1.1.6 to be the version you want - see [Releases](../../releases) for the most current version):
@@ -85,6 +86,8 @@ The reports are configured via System Properties, which comes in handy when runn
 | `UITEST.BROWSER.LANG` | Browser language to use for UI tests. | no | `en` |
 | `UITEST.SCREENSHOTS.COMPRESS` | Store screenshots as PNG with 256 colors, or as JPEG if they mostly show photos. Set to `false` for lossless PNGs. | no | `true` |
 | `UITEST.SCREENSHOTS.DELETE-ON-SUCCESS` | Set to `true` to remove the screenshots of successful tests from the report. Failed tests keep all their screenshots. | no | `false` |
+| `UITEST.SHARD.<n>` | Defines shard `n` and the base URL of the application stack it runs against, e.g. `UITEST.SHARD.2=https://stack-n.example.com`. See [Sharding](#sharding). | no | `null` (no sharding) |
+| `UITEST.SHARD` | Run only the shard with this number instead of all shards in parallel. | no | `null` (all shards) |
 | `webdriver.chrome.driver` | Location of chromedriver when using Chrome. | no | `/usr/bin/chromedriver` |
 | `org.slf4j.simpleLogger.defaultLogLevel` | Log level for Selenide. | no | `info` |
 
@@ -119,6 +122,41 @@ report.startSection("Body");
 report.pass("Body Section ok");
 ```
 
+#### Sharding
+To save build time, you can distribute your test classes across several shards, each running against its own
+instance (stack) of the application under test. All you need to do is define the shards via System Properties:
+
+    -DUITEST.SHARD.1=https://stack1.example.com -DUITEST.SHARD.2=https://stack2.example.com
+
+and assign test classes to shards with the `@Shard` annotation:
+
+```
+@Shard(2)
+public class LoginLogoutTest extends UITest {
+    ...
+}
+```
+
+SelenideReporter will then
+- run all defined shards in parallel, test classes of the same shard one after another,
+- set `BASE_URL` of each test class to the base URL of its shard (this takes precedence over `BASE.URL` and `@Fallbacks`),
+- assign test classes without `@Shard` annotation to the shard with the lowest number,
+- fail test classes annotated with a shard that is not defined, so that they cannot silently be left out,
+- write one combined report for all shards.
+
+The shard numbers need not be consecutive. Additionally setting `-DUITEST.SHARD=2` runs only shard 2 (the test
+classes of the other shards are reported as skipped), which is handy for debugging a single shard. Without any
+`UITEST.SHARD.<n>` properties sharding is off and everything works as before.
+
+Please note:
+- Make sure your Gradle test task passes these System Properties on to the test JVM, e.g.
+  `systemProperties(System.getProperties().findAll { it.key.toString().startsWith('UITEST.SHARD') })`.
+- JUnit 5.12 or newer is required. Parallel execution is configured automatically with one thread per shard; JUnit
+  configuration parameters you set yourself as System Properties (`junit.jupiter.execution.parallel.*`) take precedence.
+- All test classes in the test JVM run in parallel, so use a dedicated test task for your UI tests.
+- The browser is closed after each test class, so every test class starts with a fresh browser session.
+- Changes via `settings` (timeout, browser size etc.) are global in Selenide and therefore affect all shards running at that time.
+
 #### Work with restmail.net
 Sometimes your application sends emails and you might want to test whether they are sent correctly. You can use https://restmail.net for that and then retrieve the mails from your test. Look at the javadocs for
 - checkRestMail
@@ -127,4 +165,3 @@ Sometimes your application sends emails and you might want to test whether they 
 
 #### Standard Macros
 The class StandardMacros provides all helper functions to work with Selenide and you can access them all from your class extending UITest.
-

@@ -10,7 +10,7 @@ description = 'Selenide-Reporter'
 group = 'com.github.iSYS-Software'
 
 ext {
-    nextVersion = '4.0.2-SNAPSHOT'
+    nextVersion = '4.1.0-SNAPSHOT'
 }
 jar.archiveBaseName="selenide-reporter-" + ext.nextVersion
 
@@ -34,13 +34,19 @@ tasks.withType(JavaCompile) {
 
 test {
     useJUnitPlatform()
+    // pass sharding properties to the test JVM, e.g. -DUITEST.SHARD.1=... -DUITEST.SHARD.2=...
+    systemProperties(System.getProperties().findAll { it.key.toString().startsWith('UITEST.SHARD') })
 }
 
 dependencies {
     api 'com.codeborne:selenide:7.18.0'
     api 'com.github.realulim:extentreports-java:5.1.2'
 
-    implementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    // 5.12 is the minimum, as ResourceLocksProvider is needed for sharding
+    implementation platform('org.junit:junit-bom:5.14.5')
+    implementation 'org.junit.jupiter:junit-jupiter'
+    compileOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     implementation 'commons-io:commons-io:2.22.0'
     implementation 'org.apache.commons:commons-lang3:3.20.0'
