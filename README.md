@@ -148,6 +148,10 @@ The shard numbers need not be consecutive. Additionally setting `-DUITEST.SHARD=
 classes of the other shards are reported as skipped), which is handy for debugging a single shard. Without any
 `UITEST.SHARD.<n>` properties sharding is off and everything works as before.
 
+System Properties of the form `UITEST.SHARD.<n>.<name>` are ignored by SelenideReporter, so you can use them for
+project-specific values per shard, e.g. `UITEST.SHARD.2.DEVICE_API_URL=http://localhost:8111`. Your test code can
+read them via `Shards.current().shardOf(getClass())`.
+
 Please note:
 - Make sure your Gradle test task passes these System Properties on to the test JVM, e.g.
   `systemProperties(System.getProperties().findAll { it.key.toString().startsWith('UITEST.SHARD') })`.

@@ -151,7 +151,7 @@ public abstract class UITest {
     @BeforeEach
     public void setUp() {
         String lang = getConfiguredProperty(BROWSERLANG, "browserLang", null);
-        System.setProperty("chromeoptions.args", "--accept-lang=" + lang + " --lang=" + lang);
+        System.setProperty("chromeoptions.args", "--accept-lang=" + lang + ",--lang=" + lang);
         System.out.println("Browser-Language: " + lang);
     }
 

@@ -11,6 +11,13 @@ The format of this file is based on [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+
+## [4.1.2] - 2026-12-21
+
+### Fixed
+- chromeoptions were not delimited by comma and thus passed as one option
+
+
 ## [4.1.1] - 2026-12-07
 
 ### Fixed
@@ -205,7 +212,8 @@ The format of this file is based on [Keep a Changelog](https://keepachangelog.co
 - Initial release
 
 
-[unreleased]: https://gitlab.isys.de/ulrichmayring/selenide-reporter/-/compare/4.1.1...main?from_project_id=143
+[unreleased]: https://gitlab.isys.de/ulrichmayring/selenide-reporter/-/compare/4.1.2...main?from_project_id=143
+[4.1.2]: https://gitlab.isys.de/ulrichmayring/selenide-reporter/-/compare/4.1.2...4.1.1?from_project_id=143
 [4.1.1]: https://gitlab.isys.de/ulrichmayring/selenide-reporter/-/compare/4.1.1...4.1.0?from_project_id=143
 [4.1.0]: https://gitlab.isys.de/ulrichmayring/selenide-reporter/-/compare/4.1.0...4.0.2?from_project_id=143
 [4.0.2]: https://gitlab.isys.de/ulrichmayring/selenide-reporter/-/compare/4.0.1...4.0.2?from_project_id=143
